@@ -92,6 +92,89 @@ class Prefs(context: Context) {
         get() = sp.getString("lastPcId", "") ?: ""
         set(v) = sp.edit().putString("lastPcId", v).apply()
 
+    // ---------------- Go Live ----------------
+    fun str(key: String, def: String = ""): String = sp.getString(key, def) ?: def
+    fun setStr(key: String, v: String) = sp.edit().putString(key, v).apply()
+    fun flag(key: String, def: Boolean): Boolean = sp.getBoolean(key, def)
+    fun setFlag(key: String, v: Boolean) = sp.edit().putBoolean(key, v).apply()
+    fun num(key: String, def: Int): Int = sp.getInt(key, def)
+    fun setNum(key: String, v: Int) = sp.edit().putInt(key, v).apply()
+
+    /** "twitch", "youtube", "tiktok" or "custom". */
+    var livePlatform: String
+        get() = str("livePlatform", "twitch")
+        set(v) = setStr("livePlatform", v)
+
+    /** Server URL, stream key and chat channel are kept per platform (only on this headset). */
+    fun liveServer(p: String) = str("liveServer_$p", LiveDefaults.server(p))
+    fun setLiveServer(p: String, v: String) = setStr("liveServer_$p", v.trim())
+    fun liveKey(p: String) = str("liveKey_$p")
+    fun setLiveKey(p: String, v: String) = setStr("liveKey_$p", v.trim())
+    fun liveChat(p: String) = str("liveChat_$p")
+    fun setLiveChat(p: String, v: String) = setStr("liveChat_$p", v.trim())
+
+    /** "landscape" or "portrait". */
+    var liveLayout: String
+        get() = str("liveLayout", "landscape")
+        set(v) = setStr("liveLayout", v)
+
+    /** Portrait: "fill" (zoomed in) or "fit" (game in the middle, room for chat below). */
+    var livePortrait: String
+        get() = str("livePortrait", "fit")
+        set(v) = setStr("livePortrait", v)
+
+    /** "720p30", "720p60", "1080p30" or "1080p60". */
+    var liveQuality: String
+        get() = str("liveQuality", "720p60")
+        set(v) = setStr("liveQuality", v)
+
+    /** "low", "normal" or "high". */
+    var liveBitrate: String
+        get() = str("liveBitrate", "normal")
+        set(v) = setStr("liveBitrate", v)
+
+    /** "everything" or "app". */
+    var liveShare: String
+        get() = str("liveShare", "everything")
+        set(v) = setStr("liveShare", v)
+
+    var liveGame: Boolean
+        get() = flag("liveGame", true)
+        set(v) = setFlag("liveGame", v)
+
+    var liveMic: Boolean
+        get() = flag("liveMic", true)
+        set(v) = setFlag("liveMic", v)
+
+    /** Mic volume in %, 50–200. */
+    var liveMicVolume: Int
+        get() = num("liveMicVolume", 100)
+        set(v) = setNum("liveMicVolume", v)
+
+    /** How much a clip saves, in seconds. */
+    var clipSeconds: Int
+        get() = num("clipSeconds", 30)
+        set(v) = setNum("clipSeconds", v)
+
+    /** Read chat aloud in the headset (only you hear it). */
+    var chatTts: Boolean
+        get() = flag("chatTts", false)
+        set(v) = setFlag("chatTts", v)
+
+    /** A little ding in the headset for each chat message. */
+    var chatDing: Boolean
+        get() = flag("chatDing", true)
+        set(v) = setFlag("chatDing", v)
+
+    /** What's drawn on top of the stream. */
+    var overlay: OverlayConfig
+        get() = OverlayConfig.fromJson(try { JSONObject(str("overlay", "{}")) } catch (_: Exception) { JSONObject() })
+        set(v) = setStr("overlay", v.toJson().toString())
+
+    var goalCount: Int
+        get() = num("goalCount", 0)
+        set(v) = setNum("goalCount", v)
+
     fun pcs(): List<SavedPc> {
         val arr = JSONArray(sp.getString("pcs", "[]"))
         return (0 until arr.length()).map { SavedPc.fromJson(arr.getJSONObject(it)) }

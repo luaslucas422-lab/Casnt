@@ -43,6 +43,23 @@ By calm.chasm.
 - **Controls:** shows what's playing with the album art, plus play/pause, next and back. This works with any Spotify account.
 - **Search and playlists** need a linked Spotify account (Casnt on the PC → Settings → Cast Player). Starting a song from the Quest also needs Spotify Premium; without it, Casnt opens the song in Spotify on the PC instead.
 
+## New in 0.4.0: Go Live (no PC needed)
+Press **● GO LIVE** on the Quest home screen to stream straight from the headset.
+- **Platforms:** Twitch, YouTube, TikTok (if TikTok gives your account a Server URL + Stream key) and **Custom RTMP** (Kick, your own server, anything with `rtmp://` or `rtmps://`).
+- **Stream key:** type it, or tap **📱 Send from my phone**. The Quest shows a web address on your Wi-Fi, and you paste the key on your phone. Keys are saved only on the headset.
+- **Layout:** Landscape, or **Portrait 9:16** for TikTok and Shorts. Portrait has two styles: **Fit** (the whole game in the middle with room for chat below) and **Zoom** (cropped to fill the screen).
+- **Quality:** 720p30, 720p60, 1080p30 or 1080p60, with Low/Normal/High bitrate. It drops down by itself if the Quest's encoder can't do the size.
+- **Audio:** game audio and mic, mixed. Mic volume goes up to 200%, and both can be muted live.
+- **Chat:** Twitch chat (no login), YouTube chat (read from youtube.com, no login), and TikTok chat/gifts/follows through Casnt's TikTok LIVE tab on your PC when it's open. Chat shows on the Casnt live screen and on the stream.
+- **Chat in your headset:** Meta doesn't let apps float over games, so **Read chat** speaks chat aloud while you play. Only you hear it. There's also an optional chat ding.
+- **Overlays** on the stream: chat box, pop-up alerts (follows, subs, members, bits, raids, Super Chats, TikTok gifts), a goal bar, your logo, a text badge and a LIVE timer. You pick the corner for each, in a Gold or Clean style. Changes show up live.
+- **✂ Clips:** saves the last 15 s / 30 s / 1 min / 2 min as an MP4 in **Movies/Casnt Clips** on the Quest. It works from the live screen or from the **Clip** button in the Quest's notifications, so you can clip without leaving your game.
+- **Live screen:** preview of what viewers see, LIVE timer, Mbps / fps / dropped frames / battery, and chat.
+- **Test:** runs everything (overlays, chat, clips) without going live.
+- **Reconnects** on its own if the Wi-Fi drops for a moment.
+
+Go Live and Cast to PC can't run at the same time, because the Quest only allows one screen capture.
+
 ## Install
 1. Download the build from **Releases**: `Casnt-Quest.apk` and `Casnt-Setup-x.y.z.exe`.
 2. **PC:** run the installer.

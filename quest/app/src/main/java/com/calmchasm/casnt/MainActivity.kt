@@ -22,14 +22,14 @@ import org.json.JSONObject
 import java.util.Calendar
 
 class MainActivity : Activity() {
-    private lateinit var prefs: Prefs
-    private lateinit var kit: Kit
-    private lateinit var root: FrameLayout
-    private var screen = ""
+    internal lateinit var prefs: Prefs
+    internal lateinit var kit: Kit
+    internal lateinit var root: FrameLayout
+    internal var screen = ""
     private var castMode = "everything"
     private var pendingPc: SavedPc? = null
     private var pendingSpec = "{}"
-    private var job = 0 // bumps whenever the user leaves a waiting screen, so stale results are ignored
+    internal var job = 0 // bumps whenever the user leaves a waiting screen, so stale results are ignored
     private var update: Updater.Release? = null
     private var updateChecked = false
     private var updateNote = ""
@@ -38,6 +38,10 @@ class MainActivity : Activity() {
         if (on) showCasting() else if (screen == "casting" || screen == "waiting") showHome(note)
     }
 
+    /** Go Live screens (setup, live screen, overlays). */
+    internal val live by lazy { LiveScreens(this) }
+    private val liveListener: () -> Unit = { if (screen == "liveon") live.paintLive() }
+
     // ------------------------------------------------------------------ lifecycle
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,12 +49,14 @@ class MainActivity : Activity() {
         root = FrameLayout(this)
         setContentView(root)
         CastState.listen(castListener)
+        LiveState.listen(liveListener)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
         }
         when {
             prefs.userName.isBlank() -> showName()
             CastState.running -> showCasting()
+            LiveState.running -> live.showLive()
             else -> showHome()
         }
         if (prefs.autoUpdateCheck) checkForUpdate(quiet = true)
@@ -58,7 +64,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         closePanel()
+        live.stopKeyDrop()
         CastState.unlisten(castListener)
+        LiveState.unlisten(liveListener)
         super.onDestroy()
     }
 
@@ -68,16 +76,19 @@ class MainActivity : Activity() {
             "home", "name" -> @Suppress("DEPRECATION") super.onBackPressed()
             "casting" -> moveTaskToBack(true)
             "waiting" -> cancelWaiting()
+            "live" -> showHome()
+            "liveon", "overlays", "keydrop" -> live.back()
             else -> showHome()
         }
     }
 
     // ------------------------------------------------------------------ helpers
-    private fun bg(body: () -> Unit) = Thread(body, "casnt-ui-bg").start()
-    private fun ui(body: () -> Unit) = runOnUiThread(body)
+    internal fun bg(body: () -> Unit) = Thread(body, "casnt-ui-bg").start()
+    internal fun ui(body: () -> Unit) = runOnUiThread(body)
 
-    private fun begin(name: String): LinearLayout {
+    internal fun begin(name: String): LinearLayout {
         if (name !in PANEL_SCREENS) closePanel()
+        if (name != "keydrop") live.stopKeyDrop()
         screen = name
         kit = Kit(this, Look(prefs.cartoonUi, prefs.plainTheme), prefs.animations, prefs.sounds)
         root.removeAllViews()
@@ -86,7 +97,7 @@ class MainActivity : Activity() {
     }
 
     /** Shows a screen. Normal screens shrink to fit the panel; long ones (settings) scroll. */
-    private fun place(content: View, scroll: Boolean = false) {
+    internal fun place(content: View, scroll: Boolean = false) {
         if (scroll) {
             val wrap = FrameLayout(this)
             wrap.setPadding(dp(40), dp(30), dp(40), dp(40))
@@ -108,7 +119,7 @@ class MainActivity : Activity() {
         return "$part, ${prefs.userName}"
     }
 
-    private fun input(value: String, hint: String): EditText = EditText(this).apply {
+    internal fun input(value: String, hint: String): EditText = EditText(this).apply {
         setText(value)
         this.hint = hint
         textSize = 24f
@@ -123,7 +134,7 @@ class MainActivity : Activity() {
     }
 
     /** Row of choices; the picked one is gold. */
-    private fun seg(options: List<Pair<String, String>>, current: String, size: Float = 17f, onPick: (String) -> Unit): LinearLayout {
+    internal fun seg(options: List<Pair<String, String>>, current: String, size: Float = 17f, onPick: (String) -> Unit): LinearLayout {
         val r = kit.row()
         options.forEachIndexed { i, (value, label) ->
             r.add(kit.button(label, if (value == current) Kit.Kind.GOLD else Kit.Kind.DARK, size, 9, 16) { onPick(value) })
@@ -151,7 +162,7 @@ class MainActivity : Activity() {
     }
 
     // ------------------------------------------------------------------ home
-    private fun showHome(message: String? = null) {
+    internal fun showHome(message: String? = null) {
         job++
         val myJob = job
         val c = begin("home")
@@ -159,7 +170,11 @@ class MainActivity : Activity() {
         if (prefs.showGreeting) c.add(kit.heading(greeting(), 28f), top = 4)
         if (message != null) c.add(kit.label(message, 18f, kit.look.muted).apply { maxWidth = dp(640) }, top = 12)
 
-        c.add(kit.button("CAST TO PC", sizeSp = 42f, padV = 30, padH = 90) { onCastPressed() }, top = 26)
+        val main = kit.row()
+        main.add(kit.button("CAST TO PC", sizeSp = 40f, padV = 28, padH = 60) { onCastPressed() })
+        main.add(kit.hspace(18))
+        main.add(kit.button(if (LiveState.running) "●  LIVE NOW" else "●  GO LIVE", Kit.Kind.RED, 40f, 28, 54) { live.open() })
+        c.add(main, top = 26)
 
         val pcs = prefs.pcs()
         val last = pcs.firstOrNull { it.pcId == prefs.lastPcId } ?: pcs.firstOrNull()
@@ -203,6 +218,7 @@ class MainActivity : Activity() {
     }
 
     private fun onCastPressed() {
+        if (LiveState.running) { showHome("End your stream first, then cast to your PC."); return }
         val pcs = prefs.pcs()
         when {
             pcs.isEmpty() -> showAddPc()
@@ -276,6 +292,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_AUDIO) pendingPc?.let { askPc(it) } // without it we still cast video
+        if (requestCode == REQ_LIVE_AUDIO) live.launch() // without it the stream has no sound, but still works
     }
 
     private fun askPc(pc: SavedPc) {
@@ -316,7 +333,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showWaiting(text: String): TextView {
+    internal fun showWaiting(text: String): TextView {
         val c = begin("waiting")
         c.add(kit.title("Casnt", 48f))
         val dot = kit.label("●", 46f, kit.look.gold[1])
@@ -357,6 +374,15 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_LIVE_PROJECTION) { live.onProjection(resultCode, data); return }
+        if (requestCode == REQ_LOGO) {
+            val uri = data?.data
+            if (resultCode == RESULT_OK && uri != null) {
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
+                live.onLogoPicked(uri)
+            }
+            return
+        }
         if (requestCode != REQ_PROJECTION) return
         if (resultCode == RESULT_OK && data != null && Session.link != null) {
             CastState.game = prefs.gameOnStart
@@ -371,6 +397,18 @@ class MainActivity : Activity() {
             Session.link?.send(JSONObject().put("t", "cast_stop"))
             root.postDelayed({ endSession() }, 300)
             showHome("Cast cancelled.")
+        }
+    }
+
+    /** Opens the file picker for an overlay logo. */
+    internal fun pickLogo() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(i, REQ_LOGO)
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(this, "This Quest has no file picker for images.", android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -468,13 +506,13 @@ class MainActivity : Activity() {
         if (prefs.usbInstantConnect) watchUsb(myJob)
     }
 
-    private fun showKeyboard(v: View) {
+    internal fun showKeyboard(v: View) {
         v.requestFocus()
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
         imm.showSoftInput(v, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
     }
 
-    private fun hideKeyboard(v: View) {
+    internal fun hideKeyboard(v: View) {
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
         imm.hideSoftInputFromWindow(v.windowToken, 0)
     }
@@ -619,6 +657,15 @@ class MainActivity : Activity() {
         player.add(kit.label("Controller button over games: Meta doesn't let apps read the X button or float over other games, so Casnt can't do that. " +
             "Pin Casnt to your Meta menu bar so Cast Player is one tap away.", 14f, kit.look.faint).apply { gravity = Gravity.START },
             LinearLayout.LayoutParams.MATCH_PARENT, top = 8)
+
+        val gl = section("Go Live")
+        rowIn(gl, "Clip length", "How much ✂ Clip saves (to Movies/Casnt Clips)",
+            seg(listOf("15" to "15 s", "30" to "30 s", "60" to "1 min", "120" to "2 min"), prefs.clipSeconds.toString(), 15f) { prefs.clipSeconds = it.toInt(); reopen() })
+        rowIn(gl, "Read chat aloud", "Only you hear it, your viewers don't", kit.toggle(prefs.chatTts) { prefs.chatTts = it })
+        rowIn(gl, "Chat ding", "A little sound in your headset for new chat", kit.toggle(prefs.chatDing) { prefs.chatDing = it })
+        gl.add(kit.label("Meta doesn't let apps float over games, so chat can't be drawn over a game in your headset. " +
+            "Read chat aloud is the way to follow it while you play. In Home and 2D apps, keep the Casnt panel open beside you.",
+            14f, kit.look.faint).apply { gravity = Gravity.START }, LinearLayout.LayoutParams.MATCH_PARENT, top = 8)
 
         val upd = section("Updates")
         rowIn(upd, "Check for updates automatically", "Looks on the Casnt GitHub releases when Casnt opens", kit.toggle(prefs.autoUpdateCheck) { prefs.autoUpdateCheck = it })
@@ -1121,6 +1168,9 @@ class MainActivity : Activity() {
         private const val REQ_PROJECTION = 41
         private const val REQ_AUDIO = 42
         private const val REQ_NOTIFY = 43
+        const val REQ_LIVE_PROJECTION = 44
+        const val REQ_LIVE_AUDIO = 45
+        const val REQ_LOGO = 46
         private val PANEL_SCREENS = setOf("ttpanel", "player", "waiting", "playersetup")
     }
 }

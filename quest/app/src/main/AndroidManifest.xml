@@ -40,6 +40,12 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" />
 
+        <!-- Go Live: streams the Quest view straight to Twitch / YouTube / TikTok / RTMP -->
+        <service
+            android:name=".LiveService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone" />
+
         <receiver android:name=".InstallReceiver" android:exported="false" />
     </application>
 </manifest>
