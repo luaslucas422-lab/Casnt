@@ -185,7 +185,11 @@ class RtmpPublisher(
     private var meta: List<Pair<String, Any?>>? = null
 
     val bytesSent = AtomicLong(0)
+    /** Bytes waiting to be sent (grows when the Wi-Fi can't keep up). */
+    val backlogBytes: Long get() = queuedBytes.get()
     val framesDropped = AtomicLong(0)
+    /** Frames dropped because the connection fell behind (not the wait for the first key frame). */
+    val congestionDrops = AtomicLong(0)
 
     // ---------------------------------------------------------------- setup
     fun setMeta(width: Int, height: Int, fps: Int, videoBps: Int, audioBps: Int) {
@@ -366,7 +370,7 @@ class RtmpPublisher(
         if (!connected || closed) return
         if (waitKey && !key) { framesDropped.incrementAndGet(); return }
         if (!key && queuedBytes.get() > maxQueueBytes) {
-            waitKey = true; framesDropped.incrementAndGet(); onNeedKeyFrame?.invoke(); return
+            waitKey = true; framesDropped.incrementAndGet(); congestionDrops.incrementAndGet(); onNeedKeyFrame?.invoke(); return
         }
         waitKey = false
         val body = ByteArrayOutputStream(annexB.size + 32)

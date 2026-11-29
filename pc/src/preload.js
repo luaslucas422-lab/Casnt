@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const CHANNELS = ['code', 'paired', 'devices', 'cast-request', 'cast-request-cancelled', 'cast-accepted',
   'cast-started', 'cast-ended', 'video-config', 'video', 'audio', 'usb', 'ping', 'quest-status', 'rec-saved', 'update',
-  'tt-tts', 'tt-tts-skip', 'tt-sound', 'tt-alert', 'tt-state', 'tt-feed', 'tt-status', 'tt-log', 'tt-config'];
+  'ql-state', 'ql-chat', 'ql-bye', 'tt-tts', 'tt-tts-skip', 'tt-sound', 'tt-alert', 'tt-state', 'tt-feed', 'tt-status', 'tt-log', 'tt-config'];
 
 contextBridge.exposeInMainWorld('casnt', {
   on(channel, cb) {
@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('casnt', {
   openRecordings: () => ipcRenderer.invoke('open-recordings'),
   updateCheck: () => ipcRenderer.invoke('update-check'),
   updateQuest: () => ipcRenderer.invoke('update-quest'),
+  questLive: (cmd) => ipcRenderer.invoke('ql-cmd', cmd),
   tt: {
     get: () => ipcRenderer.invoke('tt-get'),
     set: (cfg) => ipcRenderer.invoke('tt-set', cfg),

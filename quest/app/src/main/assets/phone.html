@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1B1408">
+<title>Casnt Phone</title>
+<style>
+:root{--gold1:#FFE27A;--gold2:#F5B82E;--gold3:#D98E10;--bg:#1B1408;--panel:#3A2A0E;--text:#FFF7DC;--muted:#D7C48F;--faint:#A99868;--pink:#E0234F}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,sans-serif;padding-bottom:84px}
+header{display:flex;align-items:center;gap:10px;padding:14px 16px 6px}
+h1{font:900 28px system-ui,sans-serif;color:var(--gold2);-webkit-text-stroke:1.5px #000;margin:0;flex:1}
+.badge{font-weight:900;padding:5px 12px;border:2.5px solid #000;border-radius:14px;background:#5a4a2a;white-space:nowrap}
+.badge.live{background:var(--pink)}
+.stats{color:var(--faint);font-size:13px;padding:0 16px 8px}
+section{display:none;padding:0 14px}
+section.on{display:block}
+.card{background:var(--panel);border:3px solid #000;border-radius:18px;padding:14px;margin:10px 0;box-shadow:0 5px 0 #000}
+.card h2{font:900 19px system-ui,sans-serif;margin:0 0 10px}
+button{font:900 17px system-ui,sans-serif;padding:13px 14px;border:3px solid #000;border-radius:16px;color:#000;
+background:linear-gradient(var(--gold1),var(--gold2),var(--gold3));box-shadow:0 5px 0 #000;margin:4px 0;touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #000}
+button.dark{background:#5a4a2a;color:var(--text)}
+button.red{background:linear-gradient(#ff6a86,#e0234f,#a3102f);color:#fff}
+button.wide{width:100%}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+input,select,textarea{width:100%;font-size:16px;padding:11px 12px;border:3px solid #000;border-radius:13px;background:#241a07;color:var(--text);margin:4px 0 10px}
+label{font-weight:700;display:block;margin-top:4px}
+.chat{max-height:46vh;overflow:auto;font-size:15px;line-height:1.35}
+.chat div{padding:3px 0;border-bottom:1px solid #4a3a1a}
+.chat b{font-weight:800}
+.ev{color:var(--gold1)}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:#120d04;border-top:3px solid #000;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{margin:0;padding:10px 4px;font-size:14px;box-shadow:none;background:#5a4a2a;color:var(--text)}
+nav button.on{background:linear-gradient(var(--gold1),var(--gold2));color:#000}
+video{width:100%;border:3px solid #000;border-radius:14px;background:#000}
+.note{color:#ffc870;font-weight:700;padding:4px 16px;min-height:1px}
+.small{color:var(--faint);font-size:13px}
+.bar{height:16px;border:2px solid #000;border-radius:9px;background:#241a07;overflow:hidden;margin:3px 0 8px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold1),var(--gold3))}
+.scenes button{width:100%}
+.scenes button.cur{outline:4px solid #7DFF6A}
+#talk{font-size:22px;padding:26px}
+#talk.rec{background:linear-gradient(#ff6a86,#e0234f);color:#fff}
+.row{display:flex;gap:8px}.row>*{flex:1}
+</style></head><body>
+<header><h1>Casnt</h1><span id="badge" class="badge">Connecting…</span></header>
+<div class="stats" id="stats"></div>
+<div class="note" id="note"></div>
+
+<section id="s-remote" class="on">
+  <div class="card">
+    <div class="grid" id="startBtns">
+      <button class="red" onclick="cmd('golive')">● GO LIVE</button>
+      <button class="dark" onclick="cmd('test')">Test</button>
+    </div>
+    <div id="liveBtns" style="display:none">
+      <div class="grid3">
+        <button onclick="cmd('clip')">✂ Clip</button>
+        <button id="micBtn" onclick="cmd('mic')">🎙️ Mic</button>
+        <button id="gameBtn" onclick="cmd('game')">🎮 Game</button>
+      </div>
+      <div class="grid">
+        <button id="recBtn" class="dark" onclick="cmd('rec')">⏺ Record</button>
+        <button id="ttsBtn" class="dark" onclick="cmd('tts')">🗣️ Read chat</button>
+      </div>
+      <button class="red wide" onclick="if(confirm('End the stream?'))cmd('end')">END STREAM</button>
+    </div>
+  </div>
+  <div class="card"><h2>Scenes</h2><div class="scenes grid" id="scenes"></div></div>
+  <div class="card"><h2>Chat <span class="small" id="viewers"></span></h2><div class="chat" id="chat"></div></div>
+  <div class="card"><h2>Poll</h2>
+    <div id="pollView"></div>
+    <div id="pollMake">
+      <input id="pq" placeholder="Question, e.g. Which map next?">
+      <input id="po" placeholder="Options, comma separated: Lava, Ice, Jungle">
+      <div class="row"><select id="ps"><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option></select>
+      <button onclick="startPoll()">Start poll</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="s-cam">
+  <div class="card"><h2>Phone facecam</h2>
+    <p class="small">Your phone's camera shows up on the stream (turn on Facecam in Casnt → Overlays to place it).</p>
+    <video id="vid" playsinline muted autoplay></video>
+    <div class="row"><select id="camFacing"><option value="user">Front camera</option><option value="environment">Back camera</option></select>
+    <select id="camFps"><option value="10">10 fps</option><option value="15" selected>15 fps</option><option value="24">24 fps</option></select></div>
+    <div class="grid"><button id="camBtn" onclick="toggleCam()">Start camera</button><button class="dark" onclick="stopCam()">Stop</button></div>
+    <p class="small" id="camInfo"></p>
+  </div>
+</section>
+
+<section id="s-talk">
+  <div class="card"><h2>Talk to chat</h2>
+    <p class="small" id="talkInfo">Hold the button, speak, let go. It's sent to your Twitch chat (needs Twitch login in Casnt).</p>
+    <button id="talk" class="wide">🎙️ Hold to talk</button>
+    <p id="heard" class="small"></p>
+    <div class="row"><input id="say" placeholder="Or type a message"><button style="flex:0 0 auto" onclick="sendSay()">Send</button></div>
+  </div>
+</section>
+
+<section id="s-setup">
+  <div class="card"><h2>Stream keys</h2>
+    <label>Destination</label>
+    <select id="dest"><option value="1">Main</option><option value="2">Second (multistream)</option></select>
+    <label>Platform</label>
+    <select id="platform"><option value="">Keep what's picked</option><option value="twitch">Twitch</option><option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="custom">Other (RTMP)</option></select>
+    <label>Server URL (empty = default)</label><input id="server" placeholder="rtmp://…" autocapitalize="off" autocomplete="off">
+    <label>Stream key</label><input id="key" placeholder="Paste your stream key" autocapitalize="off" autocomplete="off" spellcheck="false">
+    <label>Chat channel</label><input id="chatch" placeholder="Twitch name, YouTube @handle or TikTok @user" autocapitalize="off">
+    <button class="wide" onclick="sendSetup()">Send to my Quest</button>
+  </div>
+  <div class="card"><h2>Twitch Client ID</h2>
+    <p class="small">For Twitch login: make a free app at dev.twitch.tv/console (Category: Other, Client type: Public, OAuth redirect: http://localhost). Paste its Client ID here.</p>
+    <input id="tcid" placeholder="Client ID" autocapitalize="off" autocomplete="off">
+    <button class="wide" onclick="send({t:'setup',twitchClient:val('tcid')});toast('Sent')">Send Client ID</button>
+  </div>
+</section>
+
+<nav>
+  <button class="on" data-s="remote">🎛️ Remote</button>
+  <button data-s="cam">📷 Cam</button>
+  <button data-s="talk">💬 Talk</button>
+  <button data-s="setup">🔑 Keys</button>
+</nav>
+
+<script>
+var ws, st = {}, camStream = null, camTimer = null, sending = false;
+function $(id){return document.getElementById(id)}
+function val(id){return $(id).value.trim()}
+function send(o){ if(ws && ws.readyState===1) ws.send(JSON.stringify(o)); }
+function cmd(d,v){ send({t:'cmd',do:d,value:v}); }
+function toast(t){ $('note').textContent=t; clearTimeout(toast.h); toast.h=setTimeout(function(){$('note').textContent=''},4000); }
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+document.querySelectorAll('nav button').forEach(function(b){ b.onclick=function(){
+  document.querySelectorAll('nav button').forEach(function(x){x.classList.toggle('on',x===b)});
+  document.querySelectorAll('section').forEach(function(s){s.classList.toggle('on',s.id==='s-'+b.dataset.s)});
+};});
+
+function connect(){
+  ws = new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+location.pathname.replace(/\/$/,'')+'/ws');
+  ws.binaryType='arraybuffer';
+  ws.onopen=function(){ send({t:'hello'}); $('badge').textContent='Connected'; };
+  ws.onclose=function(){ $('badge').textContent='Reconnecting…'; $('badge').className='badge'; setTimeout(connect,2000); };
+  ws.onmessage=function(e){ var m; try{m=JSON.parse(e.data)}catch(x){return}
+    if(m.t==='state'){ st=m; paint(); }
+    else if(m.t==='chatlog'){ $('chat').innerHTML=''; (m.list||[]).forEach(addChat); }
+    else if(m.t==='chat'){ addChat(m.m); }
+    else if(m.t==='note'){ toast(m.text); }
+  };
+}
+function addChat(c){ var d=document.createElement('div'); var ev=c.kind&&c.kind!=='chat';
+  d.innerHTML=(ev?'<span class="ev">★ </span>':'')+'<b style="color:'+esc(c.color||'#FFE27A')+'">'+esc(c.name)+'</b>'+(ev?' ':': ')+esc(c.text);
+  var box=$('chat'), atEnd=box.scrollTop+box.clientHeight>=box.scrollHeight-30; box.appendChild(d);
+  while(box.children.length>120) box.removeChild(box.firstChild); if(atEnd) box.scrollTop=box.scrollHeight; }
+function fmt(s){ s=Math.max(0,Math.floor(s)); var h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60; return (h?h+':'+(m<10?'0':''):'')+m+':'+(x<10?'0':'')+x; }
+function paint(){
+  var b=$('badge'); var live=st.status==='live';
+  b.textContent= st.running ? ({live:'● LIVE',test:'TEST',reconnecting:'Reconnecting…',connecting:'Connecting…'}[st.status]||'Starting…') : 'Not live';
+  b.className='badge'+(live?' live':'');
+  $('startBtns').style.display=st.running?'none':'grid'; $('liveBtns').style.display=st.running?'block':'none';
+  var parts=[]; if(st.startedAt) parts.push(fmt((Date.now()-st.startedAt)/1000));
+  if(st.quality) parts.push(st.quality); if(live) parts.push((st.kbps/1000).toFixed(1)+' Mbps'); if(st.running) parts.push(st.fps+' fps');
+  (st.dests||[]).forEach(function(d){parts.push(d.name+': '+d.status)});
+  if(st.battery>=0) parts.push('🔋'+st.battery+'%'); $('stats').textContent=parts.join(' · ');
+  $('viewers').textContent= st.viewers>=0 ? '👀 '+st.viewers : '';
+  $('micBtn').textContent=st.mic?'🎙️ Mic ON':'🎙️ Mic OFF'; $('micBtn').className=st.mic?'':'dark';
+  $('gameBtn').textContent=st.game?'🎮 Game ON':'🎮 Game OFF'; $('gameBtn').className=st.game?'':'dark';
+  $('recBtn').textContent=st.recording?'⏺ Recording':'⏺ Record'; $('recBtn').className=st.recording?'red':'dark';
+  $('ttsBtn').textContent=st.tts?'🗣️ Read chat ON':'🗣️ Read chat OFF'; $('ttsBtn').className=st.tts?'':'dark';
+  var sc=$('scenes'); sc.innerHTML=''; (st.scenes||[]).forEach(function(s){ var x=document.createElement('button');
+    x.textContent=s.name; x.className=(s.id===st.scene?'cur':'dark'); x.onclick=function(){cmd('scene',s.id)}; sc.appendChild(x); });
+  var p=st.poll, pv=$('pollView');
+  if(p){ var tot=0; p.options.forEach(function(o){tot+=o.votes}); var h='<b>'+esc(p.question)+'</b>'+(p.open?' <span class="small">(open)</span>':' <span class="small">(ended)</span>');
+    p.options.forEach(function(o,i){ var pc=tot?Math.round(o.votes*100/tot):0; h+='<div>'+(i+1)+'. '+esc(o.text)+' — '+o.votes+' ('+pc+'%)</div><div class="bar"><i style="width:'+pc+'%"></i></div>'; });
+    h+= p.open ? '<button class="dark wide" onclick="send({t:\'poll_end\'})">End poll</button>' : '<button class="dark wide" onclick="send({t:\'poll_clear\'})">Clear</button>';
+    pv.innerHTML=h; $('pollMake').style.display=p.open?'none':'block'; } else { pv.innerHTML=''; $('pollMake').style.display='block'; }
+  $('talkInfo').textContent= st.canSend ? 'Hold the button, speak, let go. It goes to your Twitch chat.' : 'Log in with Twitch in Casnt (Go Live → Chat) to send messages.';
+}
+setInterval(function(){ if(st.running) paint(); },1000);
+function startPoll(){ var o=val('po').split(',').map(function(s){return s.trim()}).filter(Boolean);
+  if(!val('pq')||o.length<2){toast('Add a question and at least 2 options');return}
+  send({t:'poll',q:val('pq'),options:o.slice(0,5),secs:+$('ps').value}); $('pq').value='';$('po').value=''; }
+function sendSetup(){ send({t:'setup',dest:+$('dest').value,platform:$('platform').value,server:val('server'),key:val('key'),chat:val('chatch')});
+  $('key').value=''; toast('Sent to your Quest'); }
+function sendSay(){ var t=val('say'); if(!t)return; send({t:'say',text:t}); $('say').value=''; }
+
+// ---------- facecam: JPEG frames over the WebSocket
+function toggleCam(){ if(camStream){stopCam();} startCam(); }
+function startCam(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ $('camInfo').textContent='This browser blocks the camera here. Use Chrome or Safari, and open the https address.'; return; }
+  navigator.mediaDevices.getUserMedia({video:{facingMode:$('camFacing').value,width:{ideal:640},height:{ideal:480}},audio:false}).then(function(s){
+    camStream=s; $('vid').srcObject=s; $('camBtn').textContent='Restart camera'; send({t:'cam',on:true});
+    var c=document.createElement('canvas'), g=c.getContext('2d'), fps=+$('camFps').value;
+    camTimer=setInterval(function(){ var v=$('vid'); if(!v.videoWidth||sending||!ws||ws.readyState!==1||ws.bufferedAmount>200000) return;
+      var w=480, h=Math.round(480*v.videoHeight/v.videoWidth); c.width=w; c.height=h; g.drawImage(v,0,0,w,h); sending=true;
+      c.toBlob(function(b){ if(b) b.arrayBuffer().then(function(a){ ws.send(a); sending=false; }); else sending=false; },'image/jpeg',0.7);
+    },1000/fps);
+    $('camInfo').textContent='Sending to your Quest. Keep this page open (screen on).';
+    if(navigator.wakeLock) navigator.wakeLock.request('screen').catch(function(){});
+  }).catch(function(e){ $('camInfo').textContent='Camera blocked: '+e.message; });
+}
+function stopCam(){ if(camTimer)clearInterval(camTimer); camTimer=null; if(camStream) camStream.getTracks().forEach(function(t){t.stop()}); camStream=null; send({t:'cam',on:false}); $('camBtn').textContent='Start camera'; }
+
+// ---------- talk: speech to text on the phone
+(function(){ var SR=window.SpeechRecognition||window.webkitSpeechRecognition, b=$('talk'), rec=null, text='';
+  if(!SR){ b.textContent='Voice not supported in this browser'; b.disabled=true; return; }
+  function start(e){ e.preventDefault(); text=''; rec=new SR(); rec.lang=navigator.language||'en-US'; rec.interimResults=true; rec.continuous=true;
+    rec.onresult=function(ev){ text=''; for(var i=0;i<ev.results.length;i++) text+=ev.results[i][0].transcript; $('heard').textContent=text; };
+    rec.onend=function(){ b.classList.remove('rec'); b.textContent='🎙️ Hold to talk'; if(text.trim()){ send({t:'say',text:text.trim()}); toast('Sent: '+text.trim()); } };
+    rec.start(); b.classList.add('rec'); b.textContent='Listening… let go to send'; }
+  function stop(e){ e.preventDefault(); if(rec) rec.stop(); }
+  b.addEventListener('touchstart',start); b.addEventListener('touchend',stop); b.addEventListener('mousedown',start); b.addEventListener('mouseup',stop);
+})();
+connect();
+</script>
+</body></html>

@@ -171,6 +171,11 @@ class Prefs(context: Context) {
         get() = OverlayConfig.fromJson(try { JSONObject(str("overlay", "{}")) } catch (_: Exception) { JSONObject() })
         set(v) = setStr("overlay", v.toJson().toString())
 
+    /** Read TikTok chat straight on the Quest (falls back to the PC). */
+    var tiktokDirect: Boolean
+        get() = flag("tiktokDirect", true)
+        set(v) = setFlag("tiktokDirect", v)
+
     var goalCount: Int
         get() = num("goalCount", 0)
         set(v) = setNum("goalCount", v)

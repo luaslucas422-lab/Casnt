@@ -13,12 +13,40 @@
     <button class="nav-btn active" data-go="home"><span class="ico">🏠</span>Home</button>
     <button class="nav-btn" data-go="tiktok">
       <span class="ico"><svg class="tt-logo" viewBox="0 0 26 26"><rect x="1.5" y="6" width="23" height="14" rx="7" fill="#ff2d55" stroke="#000" stroke-width="3"/><circle cx="8" cy="13" r="2.6" fill="#fff"/><path d="M12 10.5h2v5h3" stroke="#fff" stroke-width="2" fill="none"/></svg></span>TikTok LIVE</button>
+    <button class="nav-btn" data-go="questlive"><span class="ico">🔴</span>Quest Live</button>
     <button class="nav-btn" data-go="settings"><span class="ico">⚙️</span>Settings</button>
     <div class="nav-spacer"></div>
     <div id="usb" class="badge off">USB: not plugged in</div>
   </nav>
 
   <main>
+    <!-- QUEST LIVE: dashboard for the Quest's Go Live stream -->
+    <section id="questlive" class="screen">
+      <h1 class="greet">Quest Live</h1>
+      <p class="sub" id="ql-sub">When your Quest goes live with Casnt Go Live, its chat, stats and controls show up here.</p>
+      <div class="grid">
+        <div class="card">
+          <h2 id="ql-badge">Not live</h2>
+          <div class="hint" id="ql-stats"></div>
+          <div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px">
+            <button class="btn small" data-ql="clip">✂ Clip</button>
+            <button class="btn small dark" data-ql="mic" id="ql-mic">🎙️ Mic</button>
+            <button class="btn small dark" data-ql="game" id="ql-game">🎮 Game</button>
+            <button class="btn small dark" data-ql="rec" id="ql-rec">⏺ Record</button>
+            <button class="btn small dark" data-ql="tts" id="ql-tts">🗣️ Read chat</button>
+          </div>
+          <h2 style="margin-top:16px">Scenes</h2>
+          <div class="row" style="flex-wrap:wrap;gap:8px" id="ql-scenes"></div>
+          <div class="row" style="margin-top:16px"><button class="btn small" style="background:#e0234f;color:#fff" data-ql="end">END STREAM</button></div>
+        </div>
+        <div class="card">
+          <h2>Chat <span class="hint" id="ql-viewers"></span></h2>
+          <div id="ql-chat" style="height:380px;overflow:auto;font-size:15px;line-height:1.4"></div>
+          <div class="row" style="margin-top:8px;gap:8px"><input id="ql-say" placeholder="Send to Twitch chat" style="flex:1;padding:10px;border-radius:12px;border:3px solid #000;background:#241a07;color:#FFF7DC"><button class="btn small" id="ql-send">Send</button></div>
+        </div>
+      </div>
+    </section>
+
     <!-- HOME -->
     <section id="home" class="screen show">
       <h1 class="greet" id="greet">Welcome back</h1>
@@ -126,5 +154,6 @@
 <script src="../tiktok/sfx.js"></script>
 <script src="app.js"></script>
 <script src="tiktok-ui.js"></script>
+<script src="questlive-ui.js"></script>
 </body>
 </html>

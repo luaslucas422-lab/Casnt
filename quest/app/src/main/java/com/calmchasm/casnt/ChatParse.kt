@@ -19,6 +19,8 @@ data class ChatMsg(
     val text: String,
     val color: Int,
     val kind: String = "chat",
+    /** Bits, diamonds or money for gifts (for the top gifter board). */
+    val amount: Double = 0.0,
     val at: Long = System.currentTimeMillis(),
 ) {
     val isEvent get() = kind != "chat"
@@ -103,7 +105,7 @@ object TwitchParse {
                 var text = l.trailing
                 if (text.startsWith("\u0001ACTION ") && text.endsWith("\u0001")) text = text.substring(8, text.length - 1)
                 val bits = l.tags["bits"]?.toIntOrNull()
-                if (bits != null && bits > 0) ChatMsg("twitch", name, "cheered $bits bits${if (text.isNotBlank()) ": $text" else ""}", color, "gift")
+                if (bits != null && bits > 0) ChatMsg("twitch", name, "cheered $bits bits${if (text.isNotBlank()) ": $text" else ""}", color, "gift", bits.toDouble())
                 else ChatMsg("twitch", name, text, color)
             }
             "USERNOTICE" -> {
@@ -130,7 +132,21 @@ class TwitchChat(
     private val host: String = "irc.chat.twitch.tv",
     private val port: Int = 6697,
     private val secure: Boolean = true,
+    /** With a Twitch login, chat can also be sent. */
+    private val login: String = "",
+    private val token: String = "",
 ) : ChatSource {
+    @Volatile private var writer: OutputStreamWriter? = null
+    val canSend get() = token.isNotEmpty() && login.isNotEmpty()
+
+    /** Sends [text] to the channel's chat (needs the login). */
+    fun send(text: String): Boolean {
+        val w = writer ?: return false
+        if (!canSend) return false
+        val clean = text.replace('\r', ' ').replace('\n', ' ').trim().take(480)
+        if (clean.isEmpty()) return false
+        return try { synchronized(w) { w.write("PRIVMSG #$chan :$clean\r\n"); w.flush() }; true } catch (_: Exception) { false }
+    }
     private val chan = channel.trim().removePrefix("#").removePrefix("@").substringAfterLast("twitch.tv/").substringBefore('/').lowercase()
     @Volatile private var stopped = false
     @Volatile private var socket: Socket? = null
@@ -156,10 +172,11 @@ class TwitchChat(
                 s.soTimeout = 6 * 60_000 // Twitch pings every ~5 minutes
                 socket = s
                 val w = OutputStreamWriter(s.getOutputStream(), Charsets.UTF_8)
-                fun send(line: String) { w.write(line + "\r\n"); w.flush() }
+                fun send(line: String) { synchronized(w) { w.write(line + "\r\n"); w.flush() } }
                 send("CAP REQ :twitch.tv/tags twitch.tv/commands")
-                send("PASS SCHMOOPIIE")
-                send("NICK justinfan${10000 + (Math.random() * 80000).toInt()}")
+                if (canSend) { send("PASS oauth:$token"); send("NICK ${login.lowercase()}") }
+                else { send("PASS SCHMOOPIIE"); send("NICK justinfan${10000 + (Math.random() * 80000).toInt()}") }
+                writer = w
                 send("JOIN #$chan")
                 val r = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8))
                 while (!stopped) {

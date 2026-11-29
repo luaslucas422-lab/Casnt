@@ -5,28 +5,63 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Picks the chat reader for a Go Live setup. */
+/** Picks the chat reader for a Go Live destination. */
 object LiveChat {
-    fun create(prefs: Prefs, platform: String, channel: String, onMsg: (ChatMsg) -> Unit, onStatus: (String) -> Unit): ChatSource? {
+    fun create(prefs: Prefs, platform: String, channel: String, onMsg: (ChatMsg) -> Unit, onStatus: (String) -> Unit,
+               onViewers: (Int) -> Unit = {}): ChatSource? {
         val ch = channel.trim()
+        fun twitch(name: String): TwitchChat {
+            val tw = Twitch(prefs)
+            return if (tw.loggedIn) TwitchChat(name.ifBlank { tw.login }, onMsg, onStatus, login = tw.login, token = prefs.str("twitchToken"))
+            else TwitchChat(name, onMsg, onStatus)
+        }
         return when (platform) {
-            "twitch" -> TwitchChat(ch, onMsg, onStatus)
-            "youtube" -> YouTubeChat(ch, onMsg, onStatus)
-            "tiktok" -> TikTokPcChat(prefs, onMsg, onStatus)
+            "twitch" -> twitch(ch)
+            "youtube" -> YouTubeChat(ch, onMsg, onStatus, onViewers)
+            "tiktok" -> if (prefs.tiktokDirect && ch.isNotBlank()) TikTokAuto(prefs, ch, onMsg, onStatus, onViewers) else TikTokPcChat(prefs, onMsg, onStatus)
             else -> when {
                 ch.isEmpty() -> null
-                ch.contains("youtu", true) || ch.startsWith("@") -> YouTubeChat(ch, onMsg, onStatus)
-                else -> TwitchChat(ch, onMsg, onStatus)
+                ch.contains("youtu", true) || (ch.startsWith("@") && !ch.contains("tiktok", true)) -> YouTubeChat(ch, onMsg, onStatus, onViewers)
+                ch.contains("tiktok", true) -> TikTokAuto(prefs, ch, onMsg, onStatus, onViewers)
+                else -> twitch(ch)
             }
         }
     }
+}
+
+/** TikTok chat read on the Quest, switching to Casnt on the PC if direct mode stops working. */
+class TikTokAuto(private val prefs: Prefs, user: String, private val onMsg: (ChatMsg) -> Unit, private val onStatus: (String) -> Unit,
+                 onViewers: (Int) -> Unit) : ChatSource {
+    @Volatile private var pc: TikTokPcChat? = null
+    @Volatile private var stopped = false
+    private val direct = TikTokDirect(user, prefs.str("eulerKey"), onMsg, onStatus, onViewers) { why ->
+        if (stopped) return@TikTokDirect
+        val p = TikTokPcChat(prefs, onMsg) { st -> onStatus("$why. $st") }
+        pc = p
+        p.start()
+    }
+
+    override fun start() = direct.start()
+    override fun stop() { stopped = true; direct.stop(); pc?.stop() }
 }
 
 /**
  * Reads YouTube live chat the way the youtube.com chat popout does (no API key or login).
  * YouTube can change this at any time; if it does, chat stops but the stream keeps going.
  */
-class YouTubeChat(private val input: String, private val onMsg: (ChatMsg) -> Unit, private val onStatus: (String) -> Unit) : ChatSource {
+class YouTubeChat(private val input: String, private val onMsg: (ChatMsg) -> Unit, private val onStatus: (String) -> Unit,
+                  private val onViewers: (Int) -> Unit = {}) : ChatSource {
+    private var lastViewers = 0L
+
+    private fun checkViewers(id: String) {
+        if (System.currentTimeMillis() - lastViewers < 60_000L) return
+        lastViewers = System.currentTimeMillis()
+        try {
+            val page = http("https://www.youtube.com/watch?v=$id")
+            Regex("\"text\":\"([\\d,. ]+)\"\\},\\{\"text\":\" watching( now)?\"").find(page)?.groupValues?.get(1)
+                ?.filter { it.isDigit() }?.toIntOrNull()?.let(onViewers)
+        } catch (_: Exception) { }
+    }
     @Volatile private var stopped = false
 
     override fun start() {
@@ -93,6 +128,7 @@ class YouTubeChat(private val input: String, private val onMsg: (ChatMsg) -> Uni
                     lc.optJSONArray("actions")?.let { actions -> for (i in 0 until actions.length()) parseAction(actions.optJSONObject(i)) }
                     val n = lc.optJSONArray("continuations")?.let { next(it) } ?: break
                     cont = n.first
+                    checkViewers(id)
                     nap(n.second.coerceIn(1000L, 6000L))
                 }
                 if (!stopped) { onStatus("YouTube chat ended. Checking again…"); nap(10_000) }
@@ -142,13 +178,13 @@ class YouTubeChat(private val input: String, private val onMsg: (ChatMsg) -> Uni
             val name = author(r)
             val amount = r.optJSONObject("purchaseAmountText")?.optString("simpleText").orEmpty()
             val said = runs(r.optJSONObject("message"))
-            onMsg(ChatMsg("youtube", name, "sent a $amount Super Chat" + if (said.isNotBlank()) ": $said" else "", ChatColors.forName(name), "superchat"))
+            onMsg(ChatMsg("youtube", name, "sent a $amount Super Chat" + if (said.isNotBlank()) ": $said" else "", ChatColors.forName(name), "superchat", Money.parse(amount)))
             return
         }
         item.optJSONObject("liveChatPaidStickerRenderer")?.let { r ->
             val name = author(r)
             val amount = r.optJSONObject("purchaseAmountText")?.optString("simpleText").orEmpty()
-            onMsg(ChatMsg("youtube", name, "sent a $amount Super Sticker", ChatColors.forName(name), "superchat"))
+            onMsg(ChatMsg("youtube", name, "sent a $amount Super Sticker", ChatColors.forName(name), "superchat", Money.parse(amount)))
             return
         }
         item.optJSONObject("liveChatMembershipItemRenderer")?.let { r ->

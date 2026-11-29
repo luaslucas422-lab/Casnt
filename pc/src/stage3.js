@@ -159,6 +159,27 @@ function setupStage3({ app, ipcMain, dialog, shell, store, server, send, log }) 
     } catch (e) { return reply({ ok: false, message: e.message }); }
   }
 
+  // ------------------------------------------------------------ Quest Go Live dashboard
+  let liveSession = null;
+  let nowTimer = null;
+  let lastNow = '';
+  async function pushNowPlaying(force) {
+    if (!server.hasSubs('live')) return;
+    try {
+      const st = await win.call('media_state', { art: false });
+      const key = st && st.active ? `${st.title}|${st.artist}` : '';
+      if (force || key !== lastNow) {
+        lastNow = key;
+        server.sendToSubs('live', { t: 'live_nowplaying', title: st && st.active ? st.title || '' : '', artist: st && st.active ? st.artist || '' : '' });
+      }
+    } catch (_) { /* no media info on this PC */ }
+  }
+  ipcMain.handle('ql-cmd', (_e, cmd) => {
+    if (!liveSession || !cmd || typeof cmd.do !== 'string') return false;
+    server.sendTo(liveSession, { t: 'live_cmd', do: cmd.do, value: cmd.value });
+    return true;
+  });
+
   // ------------------------------------------------------------ Quest messages
   server.on('quest-msg', async ({ sessionId, msg }) => {
     switch (msg.t) {
@@ -196,6 +217,20 @@ function setupStage3({ app, ipcMain, dialog, shell, store, server, send, log }) 
       }
       case 'spotify_open_download': shell.openExternal(DOWNLOAD_URL); break;
       case 'player_cmd': questPlayer(sessionId, msg); break;
+      // ---------------- Quest Go Live dashboard (Casnt 1.0)
+      case 'live_hello':
+        liveSession = sessionId;
+        server.subscribe(sessionId, 'live', true);
+        pushNowPlaying(true);
+        if (!nowTimer) nowTimer = setInterval(() => pushNowPlaying(false), 10000);
+        break;
+      case 'live_state': liveSession = sessionId; send('ql-state', msg.state || {}); break;
+      case 'live_chat': send('ql-chat', msg.m || {}); break;
+      case 'live_bye':
+        server.subscribe(sessionId, 'live', false);
+        send('ql-bye', {});
+        if (nowTimer && !server.hasSubs('live')) { clearInterval(nowTimer); nowTimer = null; }
+        break;
       default: break;
     }
   });

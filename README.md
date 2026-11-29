@@ -43,6 +43,64 @@ By calm.chasm.
 - **Controls:** shows what's playing with the album art, plus play/pause, next and back. This works with any Spotify account.
 - **Search and playlists** need a linked Spotify account (Casnt on the PC → Settings → Cast Player). Starting a song from the Quest also needs Spotify Premium; without it, Casnt opens the song in Spotify on the PC instead.
 
+## Version numbers
+- **Big update:** the first number goes up by one (0.4.0 → **1.0.0**).
+- **Medium update:** the middle number goes up (1.0.0 → 1.1.0).
+- **Small update:** the last number goes up (1.0.0 → 1.0.1).
+
+## New in 1.0.0: The Big Update (Go Live)
+Go Live now has tabs: **📡 Stream · 💬 Chat · 🎨 Overlays · 🎬 Scenes · ✂ Clips**, plus **📱 Phone**.
+
+**Streaming**
+- **Multistream:** go live on two platforms at once (e.g. Twitch + YouTube), with both chats merged.
+- **Auto quality:** if the Wi-Fi struggles, the bitrate drops by itself, then climbs back when the Wi-Fi recovers.
+- **Record the whole stream** to Movies/Casnt Recordings. It's optional and can start automatically. You can also start it while live, or from the notification.
+
+**Twitch login** (device code at twitch.tv/activate)
+- Fills in your stream key and sets your title.
+- Sends chat (typed, by voice in the headset, or by voice from your phone).
+- Gives you follow alerts and your viewer count.
+- Needs a free Client ID from dev.twitch.tv (client type: Public).
+
+**Chat & viewers**
+- Chat polls: viewers type 1, 2, 3. Results show on stream and are posted in Twitch chat.
+- **!commands** with pop-ups on stream.
+- **Viewer TTS:** gift, sub, raid and Super Chat messages are read out on stream.
+- Viewer counts from Twitch, YouTube and TikTok, added together.
+- **Read chat in your headset:** pick the voice and speed, or read alerts only. It skips links, spam and words you block.
+- **TikTok chat directly on the Quest.** This is unofficial and uses the Euler Stream sign server like TikTok-Live-Connector. If it stops working, chat falls back to Casnt on the PC.
+
+**You on stream**
+- **Phone facecam:** your phone's camera sent over Wi-Fi.
+- **PNGTuber:** a quiet picture and a talking picture that switch and bounce with your mic.
+- **Room cam:** the Quest 3/3S passthrough camera (Horizon OS v74+). Meta may only allow it while Casnt is open.
+
+**Overlays**
+- Five styles: **Gold, Clean, Neon, Pixel, Glass**.
+- **Drag** any item on the live preview with the controller and make it bigger or smaller. The corner buttons still work too.
+- New widgets: **recent events ticker, countdown, now playing** (music on the Quest, or Spotify/media on your PC), **top gifters**, **viewer count** and **poll**.
+- **Alert sounds** your viewers hear. Use the built-in Chime, Fanfare, Coins, Whoosh or Pop, or **your own MP3 for each alert type**.
+
+**Scenes**
+- Gameplay, Starting soon (with countdown), Be right back (mutes your mic) and Ending.
+- Add your own scenes with your own text and background picture.
+
+**Clips**
+- **Auto-clips** on raids, big gifts and when chat goes crazy.
+- A **clip gallery** where you can play, trim (no quality loss), rename and delete.
+- **Vertical export:** turn any clip into a 9:16 video, Zoom or Fit.
+
+**📱 Phone page** (https on your Wi-Fi, no app to install)
+- **Remote:** start, stop, clip, record, scenes, mic and game audio, polls, and the chat feed.
+- **Cam:** your phone as a facecam.
+- **Talk:** speech to Twitch chat.
+- **Keys:** paste stream keys for both destinations and the Twitch Client ID.
+- The phone shows a certificate warning once. Tap Advanced → Continue.
+
+**PC app**
+- New **Quest Live** tab with the stream's stats, chat, scenes and controls, and a box to send Twitch chat.
+- It also passes your PC's now-playing song to the Quest.
+
 ## New in 0.4.0: Go Live (no PC needed)
 Press **● GO LIVE** on the Quest home screen to stream straight from the headset.
 - **Platforms:** Twitch, YouTube, TikTok (if TikTok gives your account a Server URL + Stream key) and **Custom RTMP** (Kick, your own server, anything with `rtmp://` or `rtmps://`).

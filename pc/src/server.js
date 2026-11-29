@@ -221,7 +221,7 @@ class CasntServer extends EventEmitter {
       case 'tiktok_check': this.emit('tiktok-check', { sessionId: session.id }); break;
       default:
         // TikTok LIVE panel + Cast Player messages are handled by the app
-        if (/^(tiktok|player|spotify)_/.test(msg.t)) this.emit('quest-msg', { sessionId: session.id, msg });
+        if (/^(tiktok|player|spotify|live)_/.test(msg.t)) this.emit('quest-msg', { sessionId: session.id, msg });
         break;
     }
   }

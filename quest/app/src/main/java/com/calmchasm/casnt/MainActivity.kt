@@ -40,7 +40,7 @@ class MainActivity : Activity() {
 
     /** Go Live screens (setup, live screen, overlays). */
     internal val live by lazy { LiveScreens(this) }
-    private val liveListener: () -> Unit = { if (screen == "liveon") live.paintLive() }
+    private val liveListener: () -> Unit = { if (screen == "live") live.paintLive() }
 
     // ------------------------------------------------------------------ lifecycle
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,6 +50,10 @@ class MainActivity : Activity() {
         setContentView(root)
         CastState.listen(castListener)
         LiveState.listen(liveListener)
+        PhoneHub.activityAlive = true
+        PhoneHub.onStartRequest = { test -> live.startFromPhone(test) }
+        PhoneHub.onPrefsChanged = { live.phoneChanged() }
+        if (prefs.flag("phoneRemote", true)) PhoneHub.start(this)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
         }
@@ -67,6 +71,10 @@ class MainActivity : Activity() {
         live.stopKeyDrop()
         CastState.unlisten(castListener)
         LiveState.unlisten(liveListener)
+        PhoneHub.activityAlive = false
+        PhoneHub.onStartRequest = null
+        PhoneHub.onPrefsChanged = null
+        PhoneHub.maybeStop()
         super.onDestroy()
     }
 
@@ -76,8 +84,7 @@ class MainActivity : Activity() {
             "home", "name" -> @Suppress("DEPRECATION") super.onBackPressed()
             "casting" -> moveTaskToBack(true)
             "waiting" -> cancelWaiting()
-            "live" -> showHome()
-            "liveon", "overlays", "keydrop" -> live.back()
+            "live", "liveclip", "livephone", "twitchlogin" -> live.back()
             else -> showHome()
         }
     }
@@ -88,7 +95,6 @@ class MainActivity : Activity() {
 
     internal fun begin(name: String): LinearLayout {
         if (name !in PANEL_SCREENS) closePanel()
-        if (name != "keydrop") live.stopKeyDrop()
         screen = name
         kit = Kit(this, Look(prefs.cartoonUi, prefs.plainTheme), prefs.animations, prefs.sounds)
         root.removeAllViews()
@@ -293,6 +299,7 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_AUDIO) pendingPc?.let { askPc(it) } // without it we still cast video
         if (requestCode == REQ_LIVE_AUDIO) live.launch() // without it the stream has no sound, but still works
+        if (requestCode == REQ_CAMERA) live.onPermissions()
     }
 
     private fun askPc(pc: SavedPc) {
@@ -375,12 +382,16 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_LIVE_PROJECTION) { live.onProjection(resultCode, data); return }
-        if (requestCode == REQ_LOGO) {
+        if (requestCode == REQ_PICK) {
             val uri = data?.data
             if (resultCode == RESULT_OK && uri != null) {
                 try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
-                live.onLogoPicked(uri)
+                live.onPicked(uri)
             }
+            return
+        }
+        if (requestCode == REQ_SPEECH) {
+            live.onSpeech(data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull())
             return
         }
         if (requestCode != REQ_PROJECTION) return
@@ -400,15 +411,15 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Opens the file picker for an overlay logo. */
-    internal fun pickLogo() {
-        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+    /** Opens the file picker (images for overlays/scenes, audio for alert sounds). */
+    internal fun pickFile(mime: String) {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         try {
             @Suppress("DEPRECATION")
-            startActivityForResult(i, REQ_LOGO)
+            startActivityForResult(i, REQ_PICK)
         } catch (_: Exception) {
-            android.widget.Toast.makeText(this, "This Quest has no file picker for images.", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, "This Quest has no file picker for that.", android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -1170,7 +1181,9 @@ class MainActivity : Activity() {
         private const val REQ_NOTIFY = 43
         const val REQ_LIVE_PROJECTION = 44
         const val REQ_LIVE_AUDIO = 45
-        const val REQ_LOGO = 46
+        const val REQ_PICK = 46
+        const val REQ_CAMERA = 47
+        const val REQ_SPEECH = 48
         private val PANEL_SCREENS = setOf("ttpanel", "player", "waiting", "playersetup")
     }
 }
